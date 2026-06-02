@@ -6,6 +6,7 @@ from typing import Any
 
 from skillopt.model import azure_openai as _openai
 from skillopt.model import claude_backend as _claude
+from skillopt.model import codex_backend as _codex
 from skillopt.model import minimax_backend as _minimax
 from skillopt.model import qwen_backend as _qwen
 from skillopt.model.backend_config import (  # noqa: F401
@@ -84,6 +85,15 @@ def chat_optimizer(
     reasoning_effort: str | None = None,
     timeout: int | None = None,
 ) -> tuple[str, dict]:
+    if get_optimizer_backend() == "codex":
+        return _codex.chat_optimizer(
+            system=system,
+            user=user,
+            max_completion_tokens=max_completion_tokens,
+            retries=retries,
+            stage=stage,
+            timeout=timeout,
+        )
     if get_optimizer_backend() == "claude_chat":
         return _claude.chat_optimizer(
             system=system,
@@ -168,6 +178,17 @@ def chat_optimizer_messages(
     return_message: bool = False,
     timeout: int | None = None,
 ) -> tuple[Any, dict]:
+    if get_optimizer_backend() == "codex":
+        return _codex.chat_optimizer_messages(
+            messages=messages,
+            max_completion_tokens=max_completion_tokens,
+            retries=retries,
+            stage=stage,
+            tools=tools,
+            tool_choice=tool_choice,
+            return_message=return_message,
+            timeout=timeout,
+        )
     if get_optimizer_backend() == "claude_chat":
         return _claude.chat_optimizer_messages(
             messages=messages,
@@ -306,6 +327,17 @@ def chat_with_deployment(
 
 def get_token_summary() -> dict:
     summary = _openai.get_token_summary()
+    codex_summary = _codex.get_token_summary()
+    for stage, values in codex_summary.items():
+        if stage == "_total":
+            continue
+        if stage not in summary:
+            summary[stage] = values
+            continue
+        summary[stage]["calls"] += values["calls"]
+        summary[stage]["prompt_tokens"] += values["prompt_tokens"]
+        summary[stage]["completion_tokens"] += values["completion_tokens"]
+        summary[stage]["total_tokens"] += values["total_tokens"]
     claude_summary = _claude.get_token_summary()
     for stage, values in claude_summary.items():
         if stage == "_total":
@@ -358,6 +390,7 @@ def get_token_summary() -> dict:
 
 def reset_token_tracker() -> None:
     _openai.reset_token_tracker()
+    _codex.reset_token_tracker()
     _claude.reset_token_tracker()
     _qwen.reset_token_tracker()
     _minimax.reset_token_tracker()
@@ -445,19 +478,21 @@ def configure_minimax_chat(
 
 
 def set_reasoning_effort(effort: str | None) -> None:
-    _openai.set_reasoning_effort(effort)
-    _claude.set_reasoning_effort(effort)
-    _qwen.set_reasoning_effort(effort)
-    _minimax.set_reasoning_effort(effort)
+    for backend in (_openai, _codex, _claude, _qwen, _minimax):
+        setter = getattr(backend, "set_reasoning_effort", None)
+        if setter is not None:
+            setter(effort)
 
 
 def set_target_deployment(deployment: str) -> None:
-    _openai.set_target_deployment(deployment)
-    _claude.set_target_deployment(deployment)
-    _qwen.set_target_deployment(deployment)
-    _minimax.set_target_deployment(deployment)
+    for backend in (_openai, _codex, _claude, _qwen, _minimax):
+        setter = getattr(backend, "set_target_deployment", None)
+        if setter is not None:
+            setter(deployment)
 
 
 def set_optimizer_deployment(deployment: str) -> None:
-    _openai.set_optimizer_deployment(deployment)
-    _claude.set_optimizer_deployment(deployment)
+    for backend in (_openai, _codex, _claude, _qwen, _minimax):
+        setter = getattr(backend, "set_optimizer_deployment", None)
+        if setter is not None:
+            setter(deployment)

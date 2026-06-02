@@ -6,6 +6,10 @@ dist/
 site/
 
 data/
+!data/
+data/*
+!data/ceo_prompt_builder/
+!data/ceo_prompt_builder/**
 outputs/
 logs/
 external/

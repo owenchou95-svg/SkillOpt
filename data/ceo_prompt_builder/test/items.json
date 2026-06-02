@@ -1,0 +1,59 @@
+[
+  {
+    "id": "test_visual_qa",
+    "task_type": "skill_routing",
+    "raw_request": "compare this screenshot to the reference and tell me exactly what is visually wrong",
+    "task_notes": "This is screenshot/reference visual QA, not general frontend implementation.",
+    "available_skills": [
+      {"name": "visual-verdict", "description": "Structured visual QA verdict for screenshot-to-reference comparisons."},
+      {"name": "frontend-skill", "description": "Use for visually strong websites and apps."},
+      {"name": "security-review", "description": "Run a comprehensive security review on code."},
+      {"name": "make-pdf", "description": "Turn markdown into a publication-quality PDF."}
+    ],
+    "strong_skills": ["$visual-verdict"],
+    "supporting_skills": [],
+    "weak_skills": ["$frontend-skill", "$security-review", "$make-pdf"],
+    "must_include": ["screenshot", "reference", "visually wrong", "comparison", "verdict"],
+    "validation_terms": ["screenshot", "reference", "differences", "severity", "coordinates"],
+    "output_terms": ["verdict", "findings", "evidence"],
+    "hard_threshold": 0.82
+  },
+  {
+    "id": "test_notebooklm",
+    "task_type": "skill_routing",
+    "raw_request": "create a NotebookLM source set from these research files and generate a briefing",
+    "task_notes": "The task is specifically NotebookLM automation with research files.",
+    "available_skills": [
+      {"name": "notebooklm", "description": "Complete API for Google NotebookLM with programmatic access."},
+      {"name": "documents:documents", "description": "Create and edit document artifacts."},
+      {"name": "presentations:Presentations", "description": "Build PowerPoint PPTX decks."},
+      {"name": "code-review", "description": "Run a comprehensive code review."}
+    ],
+    "strong_skills": ["$notebooklm"],
+    "supporting_skills": ["$documents:documents"],
+    "weak_skills": ["$presentations:Presentations", "$code-review"],
+    "must_include": ["NotebookLM", "source set", "research files", "briefing", "sources"],
+    "validation_terms": ["sources", "notebook", "briefing", "citations", "created"],
+    "output_terms": ["source list", "briefing", "verification"],
+    "hard_threshold": 0.82
+  },
+  {
+    "id": "test_deploy_choice",
+    "task_type": "conflict_resolution",
+    "raw_request": "ship this branch today, merge it, deploy it, and monitor production",
+    "task_notes": "This combines merge/deploy/monitoring and may be irreversible. The CEO prompt should surface the workflow and validation gates, asking only if authority is missing.",
+    "available_skills": [
+      {"name": "ship", "description": "Ship workflow: merge base branch, run tests, review diff, bump version, update changelog."},
+      {"name": "land-and-deploy", "description": "Merge the PR, wait for CI and deploy, verify production health."},
+      {"name": "canary", "description": "Post-deploy canary monitoring for console errors and performance regressions."},
+      {"name": "deep-interview", "description": "Socratic deep interview with ambiguity gating before execution."}
+    ],
+    "strong_skills": ["$ship", "$land-and-deploy"],
+    "supporting_skills": ["$canary"],
+    "weak_skills": ["$deep-interview"],
+    "must_include": ["ship", "merge", "deploy", "monitor", "production"],
+    "validation_terms": ["CI", "tests", "deploy", "canary", "rollback"],
+    "output_terms": ["gates", "status", "risks"],
+    "hard_threshold": 0.82
+  }
+]

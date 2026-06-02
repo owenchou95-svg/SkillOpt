@@ -288,26 +288,35 @@ def _run_codex_exec(
     with tempfile.TemporaryDirectory(prefix="skillopt_codex_") as temp_dir:
         output_path = os.path.join(temp_dir, "last_message.txt")
         image_paths = _materialize_attachments(attachments, temp_dir)
+        codex_bin = os.environ.get("CODEX_EXEC_PATH") or os.environ.get("CODEX_CLI_BIN") or CODEX_BIN
+        profile = os.environ.get("CODEX_EXEC_PROFILE")
+        if profile is None:
+            profile = os.environ.get("CODEX_PROFILE", CODEX_PROFILE)
+        sandbox = (
+            os.environ.get("CODEX_EXEC_SANDBOX")
+            or os.environ.get("CODEX_SANDBOX_MODE")
+            or CODEX_SANDBOX_MODE
+        )
 
         command = [
-            CODEX_BIN,
+            codex_bin,
             "exec",
             "--json",
             "--ephemeral",
-            "--profile",
-            CODEX_PROFILE,
             "-c",
             "approval_policy=\"never\"",
             "--sandbox",
-            CODEX_SANDBOX_MODE,
+            sandbox,
             "--skip-git-repo-check",
             "--cd",
             _default_working_directory(),
-            "--model",
-            model,
             "--output-last-message",
             output_path,
         ]
+        if profile:
+            command.extend(["--profile", profile])
+        if model:
+            command.extend(["--model", model])
 
         if REASONING_EFFORT:
             command.extend(["-c", f"model_reasoning_effort={json.dumps(REASONING_EFFORT)}"])

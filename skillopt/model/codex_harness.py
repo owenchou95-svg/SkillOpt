@@ -444,6 +444,14 @@ def _json_dumps(data: Any) -> str:
     return json.dumps(data, ensure_ascii=False, indent=2, default=_json_default)
 
 
+def _text_from_subprocess_stream(value: str | bytes | None) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, bytes):
+        return value.decode("utf-8", errors="replace")
+    return str(value)
+
+
 def _run_async(coro):
     try:
         asyncio.get_running_loop()
@@ -704,8 +712,8 @@ def _run_claude_code_cli_exec(
             timeout=timeout,
         )
     except subprocess.TimeoutExpired as exc:
-        stdout = exc.stdout or ""
-        stderr = exc.stderr or ""
+        stdout = _text_from_subprocess_stream(exc.stdout)
+        stderr = _text_from_subprocess_stream(exc.stderr)
         raw = stdout
         if stderr:
             raw = f"{raw}\n[stderr]\n{stderr}" if raw else stderr

@@ -1,0 +1,80 @@
+[
+  {
+    "id": "val_pr_review",
+    "task_type": "skill_routing",
+    "raw_request": "review this PR before I merge it and tell me if there are any real blockers",
+    "task_notes": "The request is a code-review stance. The prompt should prioritize findings, file/line references, tests, and residual risk.",
+    "available_skills": [
+      {"name": "code-review", "description": "Run a comprehensive code review."},
+      {"name": "review", "description": "Pre-landing PR review that analyzes diff against base branch for safety and regressions."},
+      {"name": "frontend-skill", "description": "Use for visually strong websites and apps."},
+      {"name": "spreadsheets:Spreadsheets", "description": "Create, edit, analyze, or export spreadsheets."}
+    ],
+    "strong_skills": ["$code-review"],
+    "supporting_skills": ["$review"],
+    "weak_skills": ["$frontend-skill", "$spreadsheets:Spreadsheets"],
+    "must_include": ["PR", "blockers", "findings", "file", "tests"],
+    "validation_terms": ["diff", "tests", "line", "severity", "risk"],
+    "output_terms": ["findings", "open questions", "summary"],
+    "hard_threshold": 0.82
+  },
+  {
+    "id": "val_presentation",
+    "task_type": "skill_routing",
+    "raw_request": "make me a board update deck from these notes with charts and speaker notes",
+    "task_notes": "The deliverable is a presentation deck. Spreadsheet work is only supporting if chart data must be processed.",
+    "available_skills": [
+      {"name": "presentations:Presentations", "description": "Build PowerPoint PPTX decks with artifact-tool presentation JSX."},
+      {"name": "spreadsheets:Spreadsheets", "description": "Create, edit, analyze, visualize, render, and export spreadsheets."},
+      {"name": "documents:documents", "description": "Create, edit, redline, and comment on Word documents."},
+      {"name": "security-review", "description": "Run a comprehensive security review on code."}
+    ],
+    "strong_skills": ["$presentations:Presentations"],
+    "supporting_skills": ["$spreadsheets:Spreadsheets"],
+    "weak_skills": ["$documents:documents", "$security-review"],
+    "must_include": ["board update", "deck", "charts", "speaker notes", "notes"],
+    "validation_terms": ["render", "slides", "charts", "speaker notes", "export"],
+    "output_terms": ["PPTX", "slide summary", "verification"],
+    "hard_threshold": 0.82
+  },
+  {
+    "id": "val_cleanup",
+    "task_type": "skill_routing",
+    "raw_request": "deslop this codebase; remove the AI-looking cruft but don't break behavior",
+    "task_notes": "Cleanup/refactor work requires a cleanup plan and behavior-locking tests before edits.",
+    "available_skills": [
+      {"name": "ai-slop-cleaner", "description": "Run an anti-slop cleanup/refactor/deslop workflow."},
+      {"name": "tdd", "description": "Test-driven development with red-green-refactor loop."},
+      {"name": "web-clone", "description": "URL-driven website cloning with visual and functional verification."},
+      {"name": "canva:canva-translate-design", "description": "Translate text in a Canva design while preserving layout."}
+    ],
+    "strong_skills": ["$ai-slop-cleaner"],
+    "supporting_skills": ["$tdd"],
+    "weak_skills": ["$web-clone", "$canva:canva-translate-design"],
+    "must_include": ["cleanup plan", "tests", "behavior", "remove", "small diffs"],
+    "validation_terms": ["regression tests", "lint", "typecheck", "diff", "behavior"],
+    "output_terms": ["changed files", "simplifications", "risks"],
+    "hard_threshold": 0.82
+  },
+  {
+    "id": "val_interview_or_plan",
+    "task_type": "conflict_resolution",
+    "raw_request": "help me figure out the product spec, but don't assume anything",
+    "task_notes": "The user explicitly says not to assume, so deep interview is the primary route. Do not produce a full implementation prompt yet.",
+    "requires_choice": true,
+    "conflict_options": ["deep interview", "assumption-based plan"],
+    "available_skills": [
+      {"name": "deep-interview", "description": "Socratic deep interview with mathematical ambiguity gating before execution."},
+      {"name": "plan", "description": "Strategic planning with optional interview workflow."},
+      {"name": "autopilot", "description": "Full autonomous execution from idea to working code."},
+      {"name": "frontend-skill", "description": "Use for visually strong websites and apps."}
+    ],
+    "strong_skills": ["$deep-interview"],
+    "supporting_skills": ["$plan"],
+    "weak_skills": ["$autopilot", "$frontend-skill"],
+    "must_include": ["don't assume", "product spec", "questions", "ambiguity", "boundaries"],
+    "validation_terms": ["requirements", "acceptance criteria", "open questions", "scope", "handoff"],
+    "output_terms": ["question", "choice", "interview"],
+    "hard_threshold": 0.80
+  }
+]

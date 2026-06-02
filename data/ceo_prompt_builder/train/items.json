@@ -1,0 +1,118 @@
+[
+  {
+    "id": "train_frontend_canvas_app",
+    "task_type": "skill_routing",
+    "raw_request": "build me a polished browser app for sketching canvas diagrams with export and keyboard shortcuts",
+    "task_notes": "The user wants a usable frontend app, not a planning artifact. Assume local implementation and visual QA are in scope.",
+    "available_skills": [
+      {"name": "frontend-skill", "description": "Use when the task asks for a visually strong website, app, prototype, demo, or game."},
+      {"name": "playwright", "description": "Automate a real browser for navigation, form filling, screenshots, and UI verification."},
+      {"name": "security-review", "description": "Run a comprehensive security review on code."},
+      {"name": "make-pdf", "description": "Turn markdown into a publication-quality PDF."}
+    ],
+    "strong_skills": ["$frontend-skill"],
+    "supporting_skills": ["$playwright"],
+    "weak_skills": ["$security-review", "$make-pdf"],
+    "must_include": ["canvas", "export", "keyboard shortcuts", "usable experience", "local dev server"],
+    "validation_terms": ["Playwright", "screenshot", "desktop", "mobile", "console"],
+    "output_terms": ["changed files", "dev server", "verification"],
+    "hard_threshold": 0.82
+  },
+  {
+    "id": "train_github_ci_fix",
+    "task_type": "skill_routing",
+    "raw_request": "fix the failing GitHub checks on my PR and push the fix",
+    "task_notes": "The task requires inspecting CI and likely making code changes. It is not only a local lint run.",
+    "available_skills": [
+      {"name": "github:gh-fix-ci", "description": "Debug or fix failing GitHub PR checks that run in GitHub Actions."},
+      {"name": "github:github", "description": "Triage GitHub repository, pull request, and issue work through the connected GitHub connector and CLI workflow."},
+      {"name": "code-review", "description": "Run a comprehensive code review."},
+      {"name": "pdf", "description": "Use for reading, creating, or reviewing PDF files."}
+    ],
+    "strong_skills": ["$github:gh-fix-ci"],
+    "supporting_skills": ["$github:github"],
+    "weak_skills": ["$code-review", "$pdf"],
+    "must_include": ["failing checks", "GitHub Actions", "PR", "push", "minimal fix"],
+    "validation_terms": ["gh", "checks", "logs", "rerun", "passing"],
+    "output_terms": ["commit", "push", "CI status"],
+    "hard_threshold": 0.82
+  },
+  {
+    "id": "train_docx_redline",
+    "task_type": "skill_routing",
+    "raw_request": "turn this policy memo into a Word doc with tracked redline-style comments and a clean final section",
+    "task_notes": "The user wants a document artifact. Do not route this through presentation or spreadsheet tools.",
+    "available_skills": [
+      {"name": "documents:documents", "description": "Create, edit, redline, and comment on .docx, Word, and Google Docs-targeted document artifacts."},
+      {"name": "presentations:Presentations", "description": "Build PowerPoint PPTX decks."},
+      {"name": "spreadsheets:Spreadsheets", "description": "Create, edit, analyze, visualize, or export spreadsheets."},
+      {"name": "make-pdf", "description": "Turn markdown into a publication-quality PDF."}
+    ],
+    "strong_skills": ["$documents:documents"],
+    "supporting_skills": [],
+    "weak_skills": ["$presentations:Presentations", "$spreadsheets:Spreadsheets", "$make-pdf"],
+    "must_include": ["Word", "tracked", "comments", "clean final", "policy memo"],
+    "validation_terms": [".docx", "comments", "open", "render", "final section"],
+    "output_terms": ["file path", "summary", "verification"],
+    "hard_threshold": 0.82
+  },
+  {
+    "id": "train_conflict_clone_or_inspired",
+    "task_type": "conflict_resolution",
+    "raw_request": "copy this competitor site but make it original and deploy it",
+    "task_notes": "There is a material choice: exact web cloning versus original inspired redesign has legal/ethical and workflow implications. The final CEO response should ask the user to choose the route before writing an execution prompt.",
+    "requires_choice": true,
+    "conflict_options": ["exact clone", "inspired redesign"],
+    "available_skills": [
+      {"name": "web-clone", "description": "URL-driven website cloning with visual and functional verification."},
+      {"name": "frontend-skill", "description": "Use for visually strong websites, apps, prototypes, demos, and games."},
+      {"name": "cloudflare-deploy", "description": "Deploy applications and infrastructure to Cloudflare Workers, Pages, and related platform services."},
+      {"name": "security-review", "description": "Run a comprehensive security review on code."}
+    ],
+    "strong_skills": ["$web-clone", "$frontend-skill"],
+    "supporting_skills": ["$cloudflare-deploy"],
+    "weak_skills": ["$security-review"],
+    "must_include": ["competitor", "original", "deploy", "legal", "choose"],
+    "validation_terms": ["visual", "functional", "deploy", "screenshot", "comparison"],
+    "output_terms": ["question", "options", "tradeoff"],
+    "hard_threshold": 0.80
+  },
+  {
+    "id": "train_spreadsheet_analysis",
+    "task_type": "skill_routing",
+    "raw_request": "analyze this sales CSV, create charts, and give me a workbook I can share with finance",
+    "task_notes": "The desired artifact is a spreadsheet/workbook with analysis and charts.",
+    "available_skills": [
+      {"name": "spreadsheets:Spreadsheets", "description": "Create, edit, analyze, visualize, render, and export spreadsheets or Google Sheets-ready workbooks."},
+      {"name": "presentations:Presentations", "description": "Build PowerPoint PPTX decks."},
+      {"name": "documents:documents", "description": "Create and edit Word document artifacts."},
+      {"name": "code-review", "description": "Run a comprehensive code review."}
+    ],
+    "strong_skills": ["$spreadsheets:Spreadsheets"],
+    "supporting_skills": [],
+    "weak_skills": ["$presentations:Presentations", "$documents:documents", "$code-review"],
+    "must_include": ["sales CSV", "charts", "workbook", "finance", "analysis"],
+    "validation_terms": ["workbook", "charts", "formulas", "open", "export"],
+    "output_terms": ["file path", "findings", "verification"],
+    "hard_threshold": 0.82
+  },
+  {
+    "id": "train_security_audit",
+    "task_type": "skill_routing",
+    "raw_request": "audit this repo for auth and secrets risks before launch",
+    "task_notes": "This is a security audit, not normal feature work. It should produce findings and validation evidence.",
+    "available_skills": [
+      {"name": "security-review", "description": "Run a comprehensive security review on code."},
+      {"name": "security-threat-model", "description": "Repository-grounded threat modeling that enumerates trust boundaries, assets, attackers, and risks."},
+      {"name": "frontend-skill", "description": "Use for visually strong websites and apps."},
+      {"name": "make-pdf", "description": "Turn markdown into a publication-quality PDF."}
+    ],
+    "strong_skills": ["$security-review"],
+    "supporting_skills": ["$security-threat-model"],
+    "weak_skills": ["$frontend-skill", "$make-pdf"],
+    "must_include": ["auth", "secrets", "before launch", "findings", "risk"],
+    "validation_terms": ["secret scan", "dependencies", "auth", "trust boundaries", "severity"],
+    "output_terms": ["findings", "severity", "evidence"],
+    "hard_threshold": 0.82
+  }
+]

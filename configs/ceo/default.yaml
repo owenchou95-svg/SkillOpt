@@ -1,0 +1,56 @@
+_base_: ../_base_/default.yaml
+
+model:
+  backend: codex
+  optimizer: ""
+  target: ""
+  optimizer_backend: codex
+  target_backend: codex_exec
+  reasoning_effort: low
+  codex_exec_path: codex
+  codex_exec_sandbox: read-only
+  codex_exec_full_auto: false
+  codex_exec_reasoning_effort: low
+  codex_exec_use_sdk: cli
+  codex_exec_approval_policy: never
+
+train:
+  num_epochs: 1
+  train_size: 6
+  batch_size: 2
+  accumulation: 1
+  seed: 42
+
+gradient:
+  minibatch_size: 2
+  merge_batch_size: 2
+  analyst_workers: 2
+  failure_only: false
+
+optimizer:
+  learning_rate: 2
+  min_learning_rate: 1
+  lr_scheduler: constant
+  skill_update_mode: patch
+  use_slow_update: false
+  use_meta_skill: false
+
+evaluation:
+  use_gate: true
+  gate_metric: soft
+  sel_env_num: 0
+  test_env_num: 0
+  eval_test: true
+
+env:
+  name: ceo
+  skill_init: skillopt/envs/ceo/skills/initial.md
+  split_mode: split_dir
+  split_dir: data/ceo_prompt_builder
+  data_path: ""
+  split_output_dir: ""
+  max_turns: 1
+  max_completion_tokens: 12000
+  exec_timeout: 180
+  workers: 1
+  limit: 0

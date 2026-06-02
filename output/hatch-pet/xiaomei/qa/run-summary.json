@@ -1,0 +1,10 @@
+{
+  "ok": true,
+  "run_dir": "/Users/owenchou/SkillOpt/output/hatch-pet/xiaomei",
+  "spritesheet": "/Users/owenchou/SkillOpt/output/hatch-pet/xiaomei/final/spritesheet.webp",
+  "validation": "/Users/owenchou/SkillOpt/output/hatch-pet/xiaomei/final/validation.json",
+  "contact_sheet": "/Users/owenchou/SkillOpt/output/hatch-pet/xiaomei/qa/contact-sheet.png",
+  "review": "/Users/owenchou/SkillOpt/output/hatch-pet/xiaomei/qa/review.json",
+  "videos": "/Users/owenchou/SkillOpt/output/hatch-pet/xiaomei/qa/videos",
+  "package": "/Users/owenchou/.codex/pets/xiaomei"
+}

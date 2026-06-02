@@ -84,6 +84,11 @@ def _register_builtins() -> None:
     except ImportError:
         pass
     try:
+        from skillopt.envs.ceo.adapter import CEOAdapter
+        _ENV_REGISTRY["ceo"] = CEOAdapter
+    except ImportError:
+        pass
+    try:
         from skillopt.envs.sealqa.adapter import SealQAAdapter
         _ENV_REGISTRY["sealqa"] = SealQAAdapter
     except ImportError:
@@ -406,6 +411,9 @@ def load_config(args: argparse.Namespace) -> dict:
         if backend in {"claude", "claude_chat"}:
             flat.setdefault("optimizer_backend", "claude_chat")
             flat.setdefault("target_backend", "claude_chat")
+        elif backend == "codex":
+            flat.setdefault("optimizer_backend", "codex")
+            flat.setdefault("target_backend", "codex_exec")
         elif backend in {"codex", "codex_exec"}:
             flat.setdefault("optimizer_backend", "openai_chat")
             flat.setdefault("target_backend", "codex_exec")
@@ -431,6 +439,12 @@ def load_config(args: argparse.Namespace) -> dict:
             and not _has_model_override("model.optimizer", "optimizer_model")
         ):
             flat["optimizer_model"] = default_model_for_backend("claude_chat")
+    if flat.get("optimizer_backend") == "codex":
+        if (
+            str(flat.get("optimizer_model", "") or "").strip() in _OPENAI_DEFAULT_MODEL_SENTINELS
+            and not _has_model_override("model.optimizer", "optimizer_model")
+        ):
+            flat["optimizer_model"] = default_model_for_backend("codex")
     if flat.get("target_backend") == "claude_chat":
         if (
             str(flat.get("target_model", "") or "").strip() in _OPENAI_DEFAULT_MODEL_SENTINELS
