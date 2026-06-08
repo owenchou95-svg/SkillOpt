@@ -235,6 +235,10 @@ def _persist_artifacts(
     prefix: str,
     summary_builder,
 ) -> None:
+    if isinstance(raw, bytes):
+        raw = raw.decode("utf-8", errors="replace")
+    if isinstance(response, bytes):
+        response = response.decode("utf-8", errors="replace")
     pred_dir = os.path.dirname(work_dir.rstrip(os.sep))
     raw_path = os.path.join(pred_dir, f"{prefix}_raw.txt")
     summary_path = os.path.join(pred_dir, f"{prefix}_trace_summary.txt")
@@ -927,6 +931,10 @@ def _run_codex_cli_exec(
     except subprocess.TimeoutExpired as exc:
         stdout = exc.stdout or ""
         stderr = exc.stderr or ""
+        if isinstance(stdout, bytes):
+            stdout = stdout.decode("utf-8", errors="replace")
+        if isinstance(stderr, bytes):
+            stderr = stderr.decode("utf-8", errors="replace")
         raw = stdout
         if stderr:
             raw = f"{raw}\n[stderr]\n{stderr}" if raw else stderr

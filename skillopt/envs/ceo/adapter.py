@@ -121,7 +121,7 @@ class CEOAdapter(EnvAdapter):
         return [fallback]
 
     def get_task_types(self) -> list[str]:
-        return ["prompt_builder", "skill_routing", "conflict_resolution"]
+        return ["prompt_builder", "skill_routing", "conflict_resolution", "clarification_required"]
 
 
 def _build_fallback_patch(results: list[dict], skill_content: str) -> dict | None:
@@ -188,6 +188,26 @@ def _build_fallback_patch(results: list[dict], skill_content: str) -> dict | Non
                     "Tie validation to the selected skills and deliverable. Name the concrete commands, "
                     "checks, screenshots, file renders, CI statuses, or artifact inspections that would "
                     "prove the prompt was executed successfully.\n"
+                ),
+            }
+        )
+
+    if "clarification_path:" in reasons and "## demand triage" not in skill_lower:
+        edits.append(
+            {
+                "op": "append",
+                "content": (
+                    "\n## Demand Triage\n\n"
+                    "Before writing the executable prompt, classify the request as `Direct Path` "
+                    "or `Clarification Path`. Use `Clarification Path` when the request is missing "
+                    "two or more of goal, deliverable, success criteria, or scope boundary; when the "
+                    "user says not to assume; or when the request needs shaping before execution. "
+                    "For `Clarification Path`, route strongly to `$office-hours` CEO Handoff Mode, "
+                    "ask it to produce a `## Clarified Spec` with goal, deliverables, in-scope and "
+                    "out-of-scope boundaries, decision boundaries, constraints, acceptance criteria, "
+                    "risks and reversibility, open questions, and CEO handoff summary, then instruct "
+                    "the user or downstream agent to return the clarified spec to `$ceo` for the final "
+                    "execution prompt. Do not invent the final implementation prompt.\n"
                 ),
             }
         )

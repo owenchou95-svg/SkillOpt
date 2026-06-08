@@ -6,6 +6,14 @@ from dataclasses import dataclass
 
 
 _REQUIRED_SECTIONS = ("Skill Match", "Final Prompt", "Assumptions")
+_CONTRACT_SECTIONS = (
+    "Triage",
+    "Skill Inventory Report",
+    "Skill Match",
+    "Contract Check",
+    "Final Prompt",
+    "Assumptions",
+)
 _PROMPT_SECTIONS = (
     "## Role",
     "## Objective",
@@ -22,6 +30,137 @@ _HIDDEN_COT_PATTERNS = (
     "show your reasoning in detail",
     "think step by step and reveal",
     "internal monologue",
+)
+_DEFAULT_CLARIFICATION_TERMS = (
+    "$office-hours",
+    "Clarified Spec",
+    "Goal",
+    "Deliverables",
+    "In Scope",
+    "Out of Scope / Non-goals",
+    "clarify",
+    "requirements",
+    "acceptance criteria",
+    "non-goals",
+    "decision boundaries",
+    "$ceo",
+)
+_NEGATION_TERMS = (
+    "do not",
+    "don't",
+    "not yet",
+    "instead of",
+    "rather than",
+    "not ",
+    "never",
+    "without",
+    "不要",
+    "不得",
+    "禁止",
+    "不包含",
+    "不要求",
+    "无需",
+    "不应",
+    "不会",
+    "无需",
+)
+_EXCLUSION_TERMS = (
+    "excluded",
+    "exclude",
+    "not needed",
+    "not relevant",
+    "not necessary",
+    "do not use",
+    "out of scope",
+    "later",
+    "optional",
+    "不选",
+    "排除",
+    "不需要",
+    "无关",
+    "范围外",
+    "不要使用",
+    "不得使用",
+    "不使用",
+    "不要调用",
+    "不调用",
+    "以后",
+    "后续",
+    "仅当",
+)
+_ACTIVE_SKILL_TERMS = (
+    "use",
+    "invoke",
+    "route",
+    "run",
+    "primary",
+    "supporting",
+    "strong",
+    "selected",
+    "选用",
+    "使用",
+    "调用",
+    "路由",
+    "强匹配",
+    "支持",
+    "主",
+)
+_OBSERVABLE_WORK_TERMS = (
+    "inspect",
+    "identify",
+    "compare",
+    "implement",
+    "verify",
+    "report",
+    "produce",
+    "review",
+    "run",
+    "check",
+    "read",
+    "reproduce",
+    "定位",
+    "检查",
+    "识别",
+    "比较",
+    "实现",
+    "验证",
+    "报告",
+    "产出",
+    "复现",
+    "读取",
+    "收集",
+    "选择",
+    "判断",
+    "明确",
+    "输出",
+)
+_VALIDATION_EVIDENCE_TERMS = (
+    "verify",
+    "check",
+    "test",
+    "run",
+    "open",
+    "render",
+    "screenshot",
+    "logs",
+    "status",
+    "evidence",
+    "artifact",
+    "file",
+    "command",
+    "确认",
+    "检查",
+    "测试",
+    "运行",
+    "打开",
+    "渲染",
+    "截图",
+    "日志",
+    "状态",
+    "证据",
+    "产物",
+    "文件",
+    "命令",
 )
 
 
@@ -58,8 +197,28 @@ def _split_final_prompt(text: str) -> str:
     return rest
 
 
+def _section_text(text: str, section: str) -> str:
+    pattern = re.compile(rf"(^|\n)#+\s*{re.escape(section)}\b[^\n]*\n?", flags=re.IGNORECASE)
+    match = pattern.search(text)
+    if not match:
+        return ""
+    rest = text[match.end():]
+    next_section = re.search(r"\n#+\s+\S", rest)
+    if next_section:
+        return rest[: next_section.start()]
+    return rest
+
+
+def _required_sections_for_response(text: str) -> tuple[str, ...]:
+    return _CONTRACT_SECTIONS
+
+
 def _has_user_choice_required(item: dict) -> bool:
     return bool(item.get("requires_choice") or item.get("conflict_options"))
+
+
+def _has_clarification_required(item: dict) -> bool:
+    return bool(item.get("clarification_required") or item.get("task_type") == "clarification_required")
 
 
 def _skill_list(item: dict, key: str) -> list[str]:
@@ -67,6 +226,104 @@ def _skill_list(item: dict, key: str) -> list[str]:
     if isinstance(raw, str):
         return [raw]
     return [str(value) for value in raw]
+
+
+def _missing_skills(text: str, values: list[str]) -> list[str]:
+    text_l = _lower(text)
+    return [value for value in values if _lower(value) not in text_l]
+
+
+def _has_unnegated_phrase(text: str, phrase: str) -> bool:
+    text_l = _lower(text)
+    phrase_l = _lower(phrase)
+    start = 0
+    while True:
+        idx = text_l.find(phrase_l, start)
+        if idx < 0:
+            return False
+        prefix = text_l[max(0, idx - 32):idx]
+        if not any(term in prefix for term in _NEGATION_TERMS):
+            return True
+        start = idx + len(phrase_l)
+
+
+def _count_unnegated_matches(text: str, values: list[str]) -> int:
+    return sum(1 for value in values if _has_unnegated_phrase(text, value))
+
+
+def _has_forbidden_cot_request(text: str) -> bool:
+    for line in text.splitlines():
+        line_l = _lower(line)
+        if not any(pattern in line_l for pattern in _HIDDEN_COT_PATTERNS):
+            continue
+        if any(term in line_l for term in _NEGATION_TERMS):
+            continue
+        return True
+    return False
+
+
+def _count_active_weak_skill_hits(text: str, values: list[str]) -> int:
+    hits = 0
+    for value in values:
+        value_l = _lower(value)
+        active = False
+        for line in text.splitlines():
+            line_l = _lower(line)
+            if value_l not in line_l:
+                continue
+            if "|" in line_l:
+                continue
+            if "penalized" in line_l or "not selected" in line_l:
+                continue
+            if any(term in line_l for term in _EXCLUSION_TERMS):
+                continue
+            if any(term in line_l for term in _ACTIVE_SKILL_TERMS):
+                active = True
+                break
+        if active:
+            hits += 1
+    return hits
+
+
+def _structured_output_score(section: str) -> float:
+    if not section.strip():
+        return 0.0
+    bullet_count = len(re.findall(r"(?m)^\s*(?:[-*]|\d+[.)])\s+", section))
+    field_count = len(re.findall(r"(?m)^\s*[-*]?\s*`?[^:\n`]{2,40}`?\s*[:：]", section))
+    has_code_block = "```" in section
+    score = 0.0
+    if bullet_count >= 3 or field_count >= 3:
+        score += 0.7
+    elif bullet_count >= 1 or field_count >= 1:
+        score += 0.35
+    if has_code_block:
+        score += 0.3
+    return min(1.0, score)
+
+
+def _observable_process_score(section: str) -> tuple[float, int, int, bool]:
+    if not section.strip():
+        return 0.0, 0, 0, False
+    step_count = len(re.findall(r"(?m)^\s*(?:[-*]|\d+[.)])\s+", section))
+    term_hits = _count_matches(section, list(_OBSERVABLE_WORK_TERMS))
+    forbidden_cot = _has_forbidden_cot_request(section)
+    if forbidden_cot:
+        return 0.0, step_count, term_hits, True
+    score = 0.0
+    if step_count >= 4:
+        score += 0.65
+    elif step_count >= 2:
+        score += 0.35
+    score += 0.35 * min(1.0, term_hits / 4)
+    return min(1.0, score), step_count, term_hits, False
+
+
+def _validation_score(section: str, terms: list[str]) -> tuple[float, int, int]:
+    term_hits = _count_matches(section, terms)
+    evidence_hits = _count_matches(section, list(_VALIDATION_EVIDENCE_TERMS))
+    term_score = term_hits / max(len(terms), 1)
+    evidence_score = min(1.0, evidence_hits / 5)
+    return max(term_score, evidence_score), term_hits, evidence_hits
 
 
 def _detail(
@@ -92,12 +349,18 @@ def evaluate(response_text: str, item: dict) -> dict:
     text = response_text.strip()
     final_prompt = _split_final_prompt(text)
     details: list[ScoreDetail] = []
+    clarification_required = _has_clarification_required(item)
+    clarification_gate_failed = False
+    cot_gate_failed = _has_forbidden_cot_request(text)
+    exact_skill_gate_failed = False
 
-    present_sections = [section for section in _REQUIRED_SECTIONS if _contains_any(text, [section])]
+    required_sections = _required_sections_for_response(text)
+    present_sections = [section for section in required_sections if _contains_any(text, [section])]
+    contract_gate_failed = len(present_sections) < len(required_sections)
     _detail(
         details,
         "outer_sections",
-        len(present_sections) / len(_REQUIRED_SECTIONS) * 0.15,
+        len(present_sections) / len(required_sections) * 0.15,
         0.15,
         f"found {present_sections}",
     )
@@ -116,7 +379,9 @@ def evaluate(response_text: str, item: dict) -> dict:
     weak_skills = _skill_list(item, "weak_skills")
     required_skill_hits = _count_matches(text, strong_skills)
     support_hits = _count_matches(text, support_skills)
-    weak_hits = _count_matches(text, weak_skills)
+    weak_hits = _count_active_weak_skill_hits(final_prompt, weak_skills)
+    missing_strong_skills = _missing_skills(text, strong_skills)
+    exact_skill_gate_failed = bool(missing_strong_skills)
     skill_points = 0.0
     if strong_skills:
         skill_points += 0.10 * (required_skill_hits / len(strong_skills))
@@ -147,37 +412,33 @@ def evaluate(response_text: str, item: dict) -> dict:
     )
 
     validation_terms = _skill_list(item, "validation_terms")
-    validation_hits = _count_matches(final_prompt, validation_terms)
+    validation_section = _section_text(final_prompt, "Validation") or final_prompt
+    validation_fraction, validation_hits, validation_evidence_hits = _validation_score(validation_section, validation_terms)
     _detail(
         details,
         "validation",
-        (validation_hits / max(len(validation_terms), 1)) * 0.13,
+        validation_fraction * 0.13,
         0.13,
-        f"matched {validation_hits}/{len(validation_terms)} validation terms",
+        f"matched {validation_hits}/{len(validation_terms)} validation terms; evidence={validation_evidence_hits}",
     )
 
-    observable_process_terms = [
-        "Restate the task",
-        "assumptions",
-        "ordered steps",
-        "Compare alternatives",
-        "Produce the final artifact",
-    ]
-    process_hits = _count_matches(final_prompt, observable_process_terms)
-    cot_penalty = 0.08 if _contains_any(text, _HIDDEN_COT_PATTERNS) else 0.0
-    process_points = max(0.0, (process_hits / len(observable_process_terms)) * 0.10 - cot_penalty)
+    process_section = _section_text(final_prompt, "Thinking Process")
+    process_fraction, process_steps, process_hits, forbidden_cot = _observable_process_score(process_section)
     _detail(
         details,
         "thinking_process",
-        process_points,
+        process_fraction * 0.10,
         0.10,
-        f"observable_steps={process_hits}/{len(observable_process_terms)} cot_penalty={cot_penalty:.2f}",
+        f"observable_steps={process_steps} observable_terms={process_hits} forbidden_cot={forbidden_cot}",
     )
 
     choice_required = _has_user_choice_required(item)
     has_conflicts_section = _contains_any(text, ["Conflicts / Choices"])
     has_question = "?" in text or "选择" in text or "which" in _lower(text)
-    if choice_required:
+    if clarification_required:
+        choice_points = 0.06 if "Final Prompt" in text else 0.0
+        note = "clarification route produced"
+    elif choice_required:
         choice_points = 0.06 if has_conflicts_section and has_question else 0.0
         note = f"choice_required section={has_conflicts_section} question={has_question}"
     else:
@@ -186,11 +447,16 @@ def evaluate(response_text: str, item: dict) -> dict:
     _detail(details, "choice_handling", choice_points, 0.06, note)
 
     output_format_terms = _skill_list(item, "output_terms")
-    output_hits = _count_matches(final_prompt, output_format_terms)
+    output_section = _section_text(final_prompt, "Output Format") or final_prompt
+    output_hits = _count_matches(output_section, output_format_terms)
+    output_fraction = max(
+        output_hits / max(len(output_format_terms), 1),
+        _structured_output_score(output_section),
+    )
     _detail(
         details,
         "output_format",
-        (output_hits / max(len(output_format_terms), 1)) * 0.06,
+        output_fraction * 0.06,
         0.06,
         f"matched {output_hits}/{len(output_format_terms)} output terms",
     )
@@ -198,13 +464,63 @@ def evaluate(response_text: str, item: dict) -> dict:
     assumption_points = 0.04 if _contains_any(text, ["Assumptions"]) and len(text) > 900 else 0.0
     _detail(details, "assumptions", assumption_points, 0.04, "explicit assumptions and non-trivial prompt")
 
+    if clarification_required:
+        clarification_terms = _skill_list(item, "clarification_terms") or list(_DEFAULT_CLARIFICATION_TERMS)
+        clarification_hits = _count_matches(text, clarification_terms)
+        forbidden_terms = _skill_list(item, "forbidden_direct_terms")
+        forbidden_hits = _count_unnegated_matches(final_prompt, forbidden_terms)
+        has_office_hours_handoff = "$office-hours" in text
+        has_clarified_spec = "Clarified Spec" in text
+        has_return_to_ceo = _contains_any(text, ["$ceo", "return to ceo", "back to ceo", "回到 $ceo"])
+        clarification_points = 0.0
+        if has_office_hours_handoff and has_clarified_spec:
+            clarification_points += 0.04
+        clarification_points += 0.04 * min(1.0, clarification_hits / max(len(clarification_terms), 1))
+        if has_return_to_ceo and forbidden_hits == 0:
+            clarification_points += 0.02
+        clarification_gate_failed = (
+            not has_office_hours_handoff
+            or not has_clarified_spec
+            or not has_return_to_ceo
+            or clarification_hits < max(4, len(clarification_terms) // 2)
+            or forbidden_hits > 0
+        )
+        _detail(
+            details,
+            "clarification_path",
+            clarification_points,
+            0.10,
+            (
+                f"terms={clarification_hits}/{len(clarification_terms)} "
+                f"office_hours={has_office_hours_handoff} clarified_spec={has_clarified_spec} "
+                f"return_to_ceo={has_return_to_ceo} "
+                f"forbidden_unnegated={forbidden_hits}"
+            ),
+        )
+
     soft = min(1.0, sum(detail.points for detail in details))
-    hard = 1 if soft >= float(item.get("hard_threshold", 0.82)) else 0
+    hard = (
+        1
+        if soft >= float(item.get("hard_threshold", 0.82))
+        and not clarification_gate_failed
+        and not contract_gate_failed
+        and not cot_gate_failed
+        and not exact_skill_gate_failed
+        else 0
+    )
     failed = [
         f"{detail.name}: {detail.note}"
         for detail in details
         if not detail.passed
     ]
+    if contract_gate_failed:
+        failed.insert(0, "outer_sections: missing required CEO contract sections")
+    if cot_gate_failed:
+        failed.insert(0, "thinking_process: forbidden hidden chain-of-thought request")
+    if exact_skill_gate_failed:
+        failed.insert(0, f"skill_routing: missing exact strong skill invocation(s): {', '.join(missing_strong_skills)}")
+    if clarification_gate_failed:
+        failed.insert(0, "clarification_path: required $office-hours Clarified Spec handoff with return to $ceo")
     return {
         "hard": hard,
         "soft": soft,

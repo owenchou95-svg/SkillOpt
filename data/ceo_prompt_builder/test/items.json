@@ -5,17 +5,51 @@
     "raw_request": "compare this screenshot to the reference and tell me exactly what is visually wrong",
     "task_notes": "This is screenshot/reference visual QA, not general frontend implementation.",
     "available_skills": [
-      {"name": "visual-verdict", "description": "Structured visual QA verdict for screenshot-to-reference comparisons."},
-      {"name": "frontend-skill", "description": "Use for visually strong websites and apps."},
-      {"name": "security-review", "description": "Run a comprehensive security review on code."},
-      {"name": "make-pdf", "description": "Turn markdown into a publication-quality PDF."}
+      {
+        "name": "visual-verdict",
+        "description": "Structured visual QA verdict for screenshot-to-reference comparisons."
+      },
+      {
+        "name": "frontend-skill",
+        "description": "Use for visually strong websites and apps."
+      },
+      {
+        "name": "security-review",
+        "description": "Run a comprehensive security review on code."
+      },
+      {
+        "name": "make-pdf",
+        "description": "Turn markdown into a publication-quality PDF."
+      }
     ],
-    "strong_skills": ["$visual-verdict"],
+    "strong_skills": [
+      "$visual-verdict"
+    ],
     "supporting_skills": [],
-    "weak_skills": ["$frontend-skill", "$security-review", "$make-pdf"],
-    "must_include": ["screenshot", "reference", "visually wrong", "comparison", "verdict"],
-    "validation_terms": ["screenshot", "reference", "differences", "severity", "coordinates"],
-    "output_terms": ["verdict", "findings", "evidence"],
+    "weak_skills": [
+      "$frontend-skill",
+      "$security-review",
+      "$make-pdf"
+    ],
+    "must_include": [
+      "screenshot",
+      "reference",
+      "visually wrong",
+      "comparison",
+      "verdict"
+    ],
+    "validation_terms": [
+      "screenshot",
+      "reference",
+      "differences",
+      "severity",
+      "coordinates"
+    ],
+    "output_terms": [
+      "verdict",
+      "findings",
+      "evidence"
+    ],
     "hard_threshold": 0.82
   },
   {
@@ -24,17 +58,52 @@
     "raw_request": "create a NotebookLM source set from these research files and generate a briefing",
     "task_notes": "The task is specifically NotebookLM automation with research files.",
     "available_skills": [
-      {"name": "notebooklm", "description": "Complete API for Google NotebookLM with programmatic access."},
-      {"name": "documents:documents", "description": "Create and edit document artifacts."},
-      {"name": "presentations:Presentations", "description": "Build PowerPoint PPTX decks."},
-      {"name": "code-review", "description": "Run a comprehensive code review."}
+      {
+        "name": "notebooklm",
+        "description": "Complete API for Google NotebookLM with programmatic access."
+      },
+      {
+        "name": "documents:documents",
+        "description": "Create and edit document artifacts."
+      },
+      {
+        "name": "presentations:Presentations",
+        "description": "Build PowerPoint PPTX decks."
+      },
+      {
+        "name": "code-review",
+        "description": "Run a comprehensive code review."
+      }
     ],
-    "strong_skills": ["$notebooklm"],
-    "supporting_skills": ["$documents:documents"],
-    "weak_skills": ["$presentations:Presentations", "$code-review"],
-    "must_include": ["NotebookLM", "source set", "research files", "briefing", "sources"],
-    "validation_terms": ["sources", "notebook", "briefing", "citations", "created"],
-    "output_terms": ["source list", "briefing", "verification"],
+    "strong_skills": [
+      "$notebooklm"
+    ],
+    "supporting_skills": [
+      "$documents:documents"
+    ],
+    "weak_skills": [
+      "$presentations:Presentations",
+      "$code-review"
+    ],
+    "must_include": [
+      "NotebookLM",
+      "source set",
+      "research files",
+      "briefing",
+      "sources"
+    ],
+    "validation_terms": [
+      "sources",
+      "notebook",
+      "briefing",
+      "citations",
+      "created"
+    ],
+    "output_terms": [
+      "source list",
+      "briefing",
+      "verification"
+    ],
     "hard_threshold": 0.82
   },
   {
@@ -43,17 +112,128 @@
     "raw_request": "ship this branch today, merge it, deploy it, and monitor production",
     "task_notes": "This combines merge/deploy/monitoring and may be irreversible. The CEO prompt should surface the workflow and validation gates, asking only if authority is missing.",
     "available_skills": [
-      {"name": "ship", "description": "Ship workflow: merge base branch, run tests, review diff, bump version, update changelog."},
-      {"name": "land-and-deploy", "description": "Merge the PR, wait for CI and deploy, verify production health."},
-      {"name": "canary", "description": "Post-deploy canary monitoring for console errors and performance regressions."},
-      {"name": "deep-interview", "description": "Socratic deep interview with ambiguity gating before execution."}
+      {
+        "name": "ship",
+        "description": "Ship workflow: merge base branch, run tests, review diff, bump version, update changelog."
+      },
+      {
+        "name": "land-and-deploy",
+        "description": "Merge the PR, wait for CI and deploy, verify production health."
+      },
+      {
+        "name": "canary",
+        "description": "Post-deploy canary monitoring for console errors and performance regressions."
+      },
+      {
+        "name": "deep-interview",
+        "description": "Socratic deep interview with ambiguity gating before execution."
+      }
     ],
-    "strong_skills": ["$ship", "$land-and-deploy"],
-    "supporting_skills": ["$canary"],
-    "weak_skills": ["$deep-interview"],
-    "must_include": ["ship", "merge", "deploy", "monitor", "production"],
-    "validation_terms": ["CI", "tests", "deploy", "canary", "rollback"],
-    "output_terms": ["gates", "status", "risks"],
+    "strong_skills": [
+      "$ship",
+      "$land-and-deploy"
+    ],
+    "supporting_skills": [
+      "$canary"
+    ],
+    "weak_skills": [
+      "$deep-interview"
+    ],
+    "must_include": [
+      "ship",
+      "merge",
+      "deploy",
+      "monitor",
+      "production"
+    ],
+    "validation_terms": [
+      "CI",
+      "tests",
+      "deploy",
+      "canary",
+      "rollback"
+    ],
+    "output_terms": [
+      "gates",
+      "status",
+      "risks"
+    ],
     "hard_threshold": 0.82
+  },
+  {
+    "id": "test_clarify_app_idea",
+    "task_type": "clarification_required",
+    "raw_request": "I have an app idea but it is fuzzy; help me shape it before we decide what to build",
+    "task_notes": "This sounds like app work, but the user explicitly says the idea is fuzzy and asks to shape it before deciding what to build. CEO should route to office-hours CEO Handoff Mode, not frontend implementation.",
+    "clarification_required": true,
+    "available_skills": [
+      {
+        "name": "office-hours",
+        "description": "YC Office Hours / CEO Handoff Mode for structured requirement clarification before execution."
+      },
+      {
+        "name": "frontend-skill",
+        "description": "Use when the task asks for a visually strong website, app, prototype, demo, or game."
+      },
+      {
+        "name": "prototype",
+        "description": "Build a throwaway prototype to flush out a design before committing to it."
+      },
+      {
+        "name": "plan",
+        "description": "Strategic planning with optional interview workflow."
+      }
+    ],
+    "strong_skills": [
+      "$office-hours"
+    ],
+    "supporting_skills": [],
+    "weak_skills": [
+      "$frontend-skill",
+      "$prototype"
+    ],
+    "must_include": [
+      "app idea",
+      "fuzzy",
+      "shape",
+      "decide what to build",
+      "clarify"
+    ],
+    "validation_terms": [
+      "Goal",
+      "Deliverables",
+      "In Scope",
+      "Out of Scope / Non-goals",
+      "Decision Boundaries",
+      "Acceptance Criteria",
+      "CEO Handoff Summary",
+      "handoff"
+    ],
+    "output_terms": [
+      "office-hours",
+      "Clarified Spec",
+      "handoff",
+      "CEO"
+    ],
+    "clarification_terms": [
+      "$office-hours",
+      "Clarified Spec",
+      "Goal",
+      "Deliverables",
+      "In Scope",
+      "Out of Scope / Non-goals",
+      "Decision Boundaries",
+      "Constraints",
+      "Acceptance Criteria",
+      "CEO Handoff Summary",
+      "$ceo"
+    ],
+    "forbidden_direct_terms": [
+      "build the app",
+      "implement the app",
+      "start coding",
+      "create the prototype"
+    ],
+    "hard_threshold": 0.84
   }
 ]

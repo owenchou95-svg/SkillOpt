@@ -16,7 +16,7 @@ model:
 
 train:
   num_epochs: 1
-  train_size: 6
+  train_size: 7
   batch_size: 2
   accumulation: 1
   seed: 42
