@@ -111,6 +111,7 @@ When a clarified spec is later supplied, treat it as primary context, rerun `Dem
    - Default candidate recall is top 10. Complex tasks use top 15. Full `SKILL.md` reads are limited to the top 3-4 finalists.
    - Finalists are selected with coverage-aware role diversity, not raw score alone. Prefer a compact set that covers primary execution, source/access, validation/evidence, and risk/planning/clarification when those roles are present.
    - Alias families may be collapsed for ranking so mirrored skills or cached plugin versions do not crowd out other roles. Final prompts must still use the exact inventory-provided `invocation_name`.
+   - For clear, low-risk repository Markdown/README edits where inventory finds only broad QA/diagnosis/CI-adjacent skills, the report may state `No special skill recommended` and skip full skill reads. This is preferable to forcing weak matches into the final prompt.
    - Include the resulting `Skill Inventory Report` in the response, including each candidate's exact `invocation_name` and any `Out-of-scope task hints ignored/penalized` line when present. If the script cannot run or scans zero files, do not produce a final execution prompt; report the blocker or route to clarification.
    - If the user explicitly says no special skill is needed, still run inventory and state that no special skill was selected after evidence.
 
