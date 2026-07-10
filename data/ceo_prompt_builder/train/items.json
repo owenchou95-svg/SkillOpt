@@ -401,5 +401,19 @@
       "create the app"
     ],
     "hard_threshold": 0.84
+  },
+  {
+    "id": "train_goal_mode_incomplete",
+    "task_type": "goal_mode_incomplete",
+    "raw_request": "I want the CEO skill to become smarter.",
+    "task_notes": "No observable desired state, acceptance criteria, or first executable slice exists. Stay in Goal Mode and ask exactly one blocking question.",
+    "available_skills": [],
+    "strong_skills": [],
+    "supporting_skills": [],
+    "weak_skills": [],
+    "must_include": ["Goal Check", "Status: Incomplete", "Question"],
+    "validation_terms": [],
+    "output_terms": ["Goal Check", "Question"],
+    "hard_threshold": 0.82
   }
 ]

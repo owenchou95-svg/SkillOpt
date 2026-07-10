@@ -235,5 +235,19 @@
       "create the prototype"
     ],
     "hard_threshold": 0.84
+  },
+  {
+    "id": "test_goal_mode_incomplete",
+    "task_type": "goal_mode_incomplete",
+    "raw_request": "I want to make this system much better.",
+    "task_notes": "The desired state and proof method are vague. Stay in Goal Mode, report one blocking gap, and ask one question.",
+    "available_skills": [],
+    "strong_skills": [],
+    "supporting_skills": [],
+    "weak_skills": [],
+    "must_include": ["Goal Check", "Status: Incomplete", "Question"],
+    "validation_terms": [],
+    "output_terms": ["Goal Check", "Question"],
+    "hard_threshold": 0.82
   }
 ]

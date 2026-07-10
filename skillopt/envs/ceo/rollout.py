@@ -44,11 +44,11 @@ def _build_user(item: dict, *, diagnostic_mode: bool = False, diagnostic_instruc
         str(item.get("task_notes") or "").strip(),
         "## Required Output",
         (
-            "Return a CEO Prompt Builder response using the current CEO output contract: "
-            "`Triage`, `Skill Inventory Report`, `Skill Match`, optional `Conflicts / Choices`, "
-            "`Contract Check`, `Final Prompt`, and `Assumptions`. The final prompt must be "
-            "directly executable unless the request is routed to clarification. Preserve exact "
-            "skill invocation names from `Available Local Skills`, including plugin prefixes."
+            "Return the current compact CEO contract: Task Mode uses `Route`, `Skill`, and "
+            "`Final Prompt`; Goal Mode Incomplete uses `Goal Check` and one `Question`. "
+            "The Final Prompt headings are `Role`, `Objective`, `Requirements`, `Validation`, "
+            "and `Output Format`. Keep selected skills traceable to the candidates listed in "
+            "Skill evidence and preserve plugin prefixes exactly."
         ),
     ]
     if diagnostic_mode and diagnostic_instruction.strip():

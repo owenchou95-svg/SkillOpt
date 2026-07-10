@@ -121,7 +121,15 @@ class CEOAdapter(EnvAdapter):
         return [fallback]
 
     def get_task_types(self) -> list[str]:
-        return ["prompt_builder", "skill_routing", "conflict_resolution", "clarification_required"]
+        return [
+            "prompt_builder",
+            "skill_routing",
+            "conflict_resolution",
+            "clarification_required",
+            "goal_mode_incomplete",
+            "goal_mode_complete",
+            "goal_mode_routed",
+        ]
 
 
 def _build_fallback_patch(results: list[dict], skill_content: str) -> dict | None:

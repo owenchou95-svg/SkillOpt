@@ -18,8 +18,6 @@ _PROMPT_SECTIONS = (
     "## Role",
     "## Objective",
     "## Requirements",
-    "## Context",
-    "## Thinking Process",
     "## Validation",
     "## Output Format",
 )
@@ -162,6 +160,7 @@ _VALIDATION_EVIDENCE_TERMS = (
     "文件",
     "命令",
 )
+_SKILL_INVOCATION_RE = re.compile(r"\$([A-Za-z0-9][A-Za-z0-9:_-]*)")
 
 
 @dataclass(frozen=True)
@@ -210,7 +209,27 @@ def _section_text(text: str, section: str) -> str:
 
 
 def _required_sections_for_response(text: str) -> tuple[str, ...]:
+    if _contains_any(text, ["Goal Ready"]):
+        return ("Goal Ready", "Skill", "Final Prompt")
+    if _contains_any(text, ["Route"]) and _contains_any(text, ["Skill"]):
+        return ("Route", "Skill", "Final Prompt")
+    if _contains_any(text, ["Route"]) and _contains_any(text, ["Final Prompt"]):
+        return ("Route", "Final Prompt")
     return _CONTRACT_SECTIONS
+
+
+def _compact_untraceable_skills(text: str) -> list[str]:
+    if not _contains_any(text, ["Route", "Goal Ready"]) or not _contains_any(text, ["Skill"]):
+        return []
+    skill_section = _section_text(text, "Skill")
+    selected: set[str] = set()
+    candidates: set[str] = set()
+    for line in skill_section.splitlines():
+        if re.search(r"selected\s*[:：]|选择\s*[:：]", line, re.IGNORECASE):
+            selected.update(_SKILL_INVOCATION_RE.findall(line))
+        if re.search(r"candidates?\s*[:=]|候选\s*[:：=]", line, re.IGNORECASE):
+            candidates.update(_SKILL_INVOCATION_RE.findall(line))
+    return sorted(selected - candidates)
 
 
 def _has_user_choice_required(item: dict) -> bool:
@@ -347,12 +366,38 @@ def _detail(
 def evaluate(response_text: str, item: dict) -> dict:
     """Return hard/soft score and diagnostics for one CEO prompt output."""
     text = response_text.strip()
+    if _contains_any(text, ["Goal Check"]) and _contains_any(text, ["Status: Incomplete"]):
+        question_section = _section_text(text, "Question")
+        question_count = question_section.count("?") + question_section.count("？")
+        passed = (
+            item.get("task_type") == "goal_mode_incomplete"
+            and bool(question_section.strip())
+            and question_count == 1
+            and "Final Prompt" not in text
+            and len(text.splitlines()) <= 15
+        )
+        return {
+            "hard": 1 if passed else 0,
+            "soft": 1.0 if passed else 0.0,
+            "details": [
+                ScoreDetail(
+                    name="goal_incomplete_contract",
+                    points=1.0 if passed else 0.0,
+                    max_points=1.0,
+                    passed=passed,
+                    note=f"question_count={question_count} lines={len(text.splitlines())}",
+                ).__dict__
+            ],
+            "fail_reason": "" if passed else "goal_incomplete_contract: expected <=15 lines, one question, and no Final Prompt",
+        }
     final_prompt = _split_final_prompt(text)
     details: list[ScoreDetail] = []
     clarification_required = _has_clarification_required(item)
     clarification_gate_failed = False
     cot_gate_failed = _has_forbidden_cot_request(text)
     exact_skill_gate_failed = False
+    untraceable_skills = _compact_untraceable_skills(text)
+    provenance_gate_failed = bool(untraceable_skills)
 
     required_sections = _required_sections_for_response(text)
     present_sections = [section for section in required_sections if _contains_any(text, [section])]
@@ -424,6 +469,8 @@ def evaluate(response_text: str, item: dict) -> dict:
 
     process_section = _section_text(final_prompt, "Thinking Process")
     process_fraction, process_steps, process_hits, forbidden_cot = _observable_process_score(process_section)
+    if not process_section.strip():
+        process_fraction = 1.0
     _detail(
         details,
         "thinking_process",
@@ -461,8 +508,13 @@ def evaluate(response_text: str, item: dict) -> dict:
         f"matched {output_hits}/{len(output_format_terms)} output terms",
     )
 
-    assumption_points = 0.04 if _contains_any(text, ["Assumptions"]) and len(text) > 900 else 0.0
-    _detail(details, "assumptions", assumption_points, 0.04, "explicit assumptions and non-trivial prompt")
+    requirements_section = _section_text(final_prompt, "Requirements")
+    has_boundaries = _contains_any(
+        requirements_section,
+        ["assumption", "boundary", "risk", "reversibility", "假设", "边界", "风险", "可逆"],
+    )
+    assumption_points = 0.04 if has_boundaries or (_contains_any(text, ["Assumptions"]) and len(text) > 900) else 0.0
+    _detail(details, "assumptions", assumption_points, 0.04, "assumptions encoded as execution boundaries")
 
     if clarification_required:
         clarification_terms = _skill_list(item, "clarification_terms") or list(_DEFAULT_CLARIFICATION_TERMS)
@@ -506,6 +558,7 @@ def evaluate(response_text: str, item: dict) -> dict:
         and not contract_gate_failed
         and not cot_gate_failed
         and not exact_skill_gate_failed
+        and not provenance_gate_failed
         else 0
     )
     failed = [
@@ -519,6 +572,8 @@ def evaluate(response_text: str, item: dict) -> dict:
         failed.insert(0, "thinking_process: forbidden hidden chain-of-thought request")
     if exact_skill_gate_failed:
         failed.insert(0, f"skill_routing: missing exact strong skill invocation(s): {', '.join(missing_strong_skills)}")
+    if provenance_gate_failed:
+        failed.insert(0, f"skill_provenance: selected skill(s) not in candidates: {', '.join(untraceable_skills)}")
     if clarification_gate_failed:
         failed.insert(0, "clarification_path: required $office-hours Clarified Spec handoff with return to $ceo")
     return {

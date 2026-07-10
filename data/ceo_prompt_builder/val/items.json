@@ -314,5 +314,19 @@
       "run an experiment"
     ],
     "hard_threshold": 0.84
+  },
+  {
+    "id": "val_goal_mode_incomplete",
+    "task_type": "goal_mode_incomplete",
+    "raw_request": "请帮我优化这个项目。",
+    "task_notes": "The target outcome and first executable slice are undefined. Ask one route-changing blocking question and do not emit Final Prompt.",
+    "available_skills": [],
+    "strong_skills": [],
+    "supporting_skills": [],
+    "weak_skills": [],
+    "must_include": ["Goal Check", "Status: Incomplete", "Question"],
+    "validation_terms": [],
+    "output_terms": ["Goal Check", "Question"],
+    "hard_threshold": 0.82
   }
 ]

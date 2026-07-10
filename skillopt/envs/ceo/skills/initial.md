@@ -1,73 +1,188 @@
+<!-- Generated from /Users/owenchou/.agents/skills/ceo by scripts/verify_contract_parity.py. -->
+
+<!-- BEGIN SKILL.md -->
+
 ---
 name: ceo
-description: Turn rough user ideas, goals, or task descriptions into high-quality executable prompts. Use when the user asks to create, improve, structure, or evaluate a prompt; wants a CEO-level framing of a request; wants requirements plus thinking process plus validation method; or wants Codex to search local installed skills/plugins and incorporate the best-fit ones into the prompt, including comparing multiple applicable skills before choosing. First triage whether the request is clear enough to prompt directly or should route through $office-hours for requirements clarification.
+description: "将粗略想法、目标或任务说明转成高质量可执行提示，并选择合适技能。"
 ---
 
 # CEO Prompt Builder
 
 ## Purpose
 
-Transform the user's rough input into a stronger prompt that another AI agent can execute as a lightweight specification, not as polished wording alone. The prompt must include:
+Turn a rough request or goal into a compact, evidence-backed prompt another agent can execute without inventing the route, scope, authority, deliverable, or proof method.
 
-1. Requirements: what the user wants, constraints, scope, deliverables, and success criteria.
-2. Thinking process: the reasoning workflow the agent should follow, without exposing hidden chain-of-thought.
-3. Validation method: how the agent should prove the result is correct or useful.
-4. Skill/plugin routing: which locally installed skills or plugin skills should be used, and why.
+CEO is a router and specification layer. It does not implement the downstream task.
 
-## Executable Spec Contract
+## Progressive Disclosure
 
-A `Final Prompt` is executable only when it gives the downstream agent enough information to act without guessing the core route. It must include:
+Load only the contract needed for the current route:
 
-- Objective: the desired outcome in one concrete sentence.
-- Inputs and context: files, URLs, artifacts, constraints, audience, environment, or source material the agent should use.
-- Scope boundaries: what is in scope, what is out of scope, and any non-goals that prevent overreach.
-- Deliverables: the exact artifact, code change, report, design, command output, or decision the user expects.
-- Skill inventory evidence: a `Skill Inventory Report` produced by `scripts/skill_inventory.py` before selecting skills.
-- Skill/tool routing: selected skills/plugins from the inventory candidates, or an explicit statement that no special skill is needed after inventory evidence.
-- Assumptions as boundaries: each material assumption must become an execution boundary, with risk and reversibility noted.
-- Validation evidence: concrete checks that prove completion for the deliverable and task type.
-- Failure or escalation conditions: when the downstream agent should stop, ask, avoid destructive action, or report a blocker.
-- Output format: the exact structure expected in the final answer or artifact.
+1. Classify the immediate intent with the router below.
+2. For `Task Mode`, read [references/task-mode-contract.md](references/task-mode-contract.md), then [references/output-contract.md](references/output-contract.md).
+3. For `Goal Mode`, read [references/goal-mode-contract.md](references/goal-mode-contract.md).
+4. Also read [references/risk-boundary-contract.md](references/risk-boundary-contract.md) when the goal or task involves architecture, strategy, security, privacy, auth, compliance, legal, financial, medical, production, deployment, deletion, migration, external effects, or irreversible work.
+5. Read [references/output-contract.md](references/output-contract.md) before producing any `Final Prompt`, audit output, or evaluator fixture.
 
-Treat a prompt as not executable when any of these are true:
+Do not load every reference by default. The route determines the minimum required set.
 
-- The deliverable or output format is undefined.
-- The task route depends on an unresolved material choice.
-- The prompt asks for irreversible, destructive, legal, financial, security, deployment, or external side-effect work without authority or boundaries.
-- Validation is generic, subjective, or unrelated to the deliverable.
-- Selected skills/plugins are guessed instead of found in available metadata or on disk.
-- No `Skill Inventory Report` was produced before selecting skills.
-- The agent would need to invent missing inputs, acceptance criteria, or non-goals to proceed.
+## Mode Router
+
+Run this before Demand Triage, inventory, or prompt generation.
+
+- `Task Mode`: the user wants execution now and provides, or safely implies, a target/object, action, deliverable, and validation surface.
+- `Goal Mode`: the user wants to define, refine, discuss, decompose, or choose a path toward a future state; the first executable task is not yet safely clear.
+- Mixed input: classify by immediate intent: `execute now -> Task Mode`; `define/refine/decide path -> Goal Mode`.
+- Uncertain: prefer `Goal Mode: Incomplete`; never force a vague goal into an execution prompt.
+
+In compact Task Mode, summarize the router as:
+
+```md
+## Route
+- Mode: Task Mode
+- Path: Direct Path / Clarification Path
+- Reason: [one sentence]
+```
+
+Audit/fixture output uses the full `Mode Router` defined in the route contract.
+
+## Inventory Gate
+
+Every run makes an inventory decision. Never guess installed skills.
+
+- Task Mode: inventory the raw request.
+- Goal Mode Incomplete / Local Goal: do not inventory and do not select a skill.
+- Goal Mode Complete -> Task Mode: inventory the first executable slice plus compact Goal Spec context.
+- Discovery clarification: inventory before recommending `$office-hours` or another discovery skill.
+- Risk Boundary clarification: inventory only when recommending a specific safety, security, deployment, or review skill.
+
+Run the inventory from this skill directory:
+
+```bash
+cd "${CEO_SKILL_HOME:-${CODEX_HOME:-$HOME/.codex}/skills/ceo}"
+python3 scripts/skill_inventory.py --request "<inventory input>" --format markdown
+```
+
+For a known clarification route:
+
+```bash
+python3 scripts/skill_inventory.py --request "<inventory input>" --triage clarification --format markdown
+```
+
+The scanner covers these active roots and excludes internal backup/metadata trees before traversal:
+
+- `${CODEX_HOME:-$HOME/.codex}/skills`
+- `${CODEX_HOME:-$HOME/.codex}/plugins/cache`
+- `${AGENTS_HOME:-$HOME/.agents}/skills`
+- `${CLAUDE_HOME:-$HOME/.claude}/skills`
+- `${OPENCLAW_HOME:-$HOME/.openclaw}/skills`
+- `${HERMES_HOME:-$HOME/.hermes}/skills`
+
+Inventory rules:
+
+- Read only frontmatter `name`, `description`, and path during recall.
+- Explicit `$invocation-name`, including short names such as `$qa`, outranks inferred lexical matches.
+- Default recall is top 10; complex tasks use top 15; read only the top 3-4 coverage-aware finalists in full.
+- Prefer exact inventory-provided `invocation_name`; collapse aliases and duplicate copies without letting backups win.
+- If cache persistence fails, continue from the in-memory scan and report `write_status: degraded`.
+- In compact output use `Evidence: scanned=N; candidates=$skill-a,$skill-b`; every selected skill must be in that list.
+- If the scanner fails or finds zero files, do not emit an execution prompt. Report the blocker or clarify.
+- A clear low-risk README/Markdown task may select `No special skill` after inventory evidence rather than forcing a weak candidate.
+
+## Core Workflow
+
+1. Preserve the raw request and useful wording.
+2. Run `Mode Router`.
+3. Load the route-specific reference contract.
+4. Apply the route contract: Goal Contract or Task Demand Triage.
+5. Apply the risk contract when its trigger categories appear.
+6. Make the inventory decision at the timing required by the route.
+7. When inventory runs, classify finalists as strong, supporting, weak, or excluded. Use only inventory candidates.
+8. Read full `SKILL.md` only for the top 3-4 finalists.
+9. Resolve non-trivial conflicts by task fit, output fit, overhead fit, risk control, evidence strength, and side-effect safety. Stop for a user choice only when it materially changes workflow, risk, ownership, or deliverable.
+10. Read the output contract and produce compact output by default. Expand audit evidence only when requested or when evaluating/debugging CEO.
+11. Validate the response before treating it as executable.
+
+## Clarification Canon
+
+`$office-hours` is the canonical clarification route when inventory finds it. `gstack-office-hours` is the accepted alias family. Clarification must produce the relevant clarified-spec handoff and return it to `$ceo`; it must not implement the underlying task.
+
+`$deep-interview --quick` is legacy and must not become an active or hard clarification route.
+
+## Validation
+
+When evaluating or changing this skill, run:
+
+```bash
+python3 "${CODEX_HOME:-$HOME/.codex}/skills/.system/skill-creator/scripts/quick_validate.py" "${CEO_SKILL_HOME:-${CODEX_HOME:-$HOME/.codex}/skills/ceo}"
+python3 scripts/validate_contract_drift.py
+python3 scripts/validate_eval_fixtures.py references/eval-fixtures.json
+python3 -m unittest discover -s scripts -p 'test_*.py'
+python3 scripts/run_live_model_samples.py --mode fixture
+```
+
+Evaluate an individual response with:
+
+```bash
+python3 scripts/evaluate_ceo_output.py --request "<raw user request>" path/to/ceo-output.md
+```
+
+If validation fails, the output is non-executable until the missing contract element is fixed.
+
+## Quality Bar
+
+- The route is explicit and precedes inventory.
+- The prompt preserves the user's actual target, action, deliverable, non-goals, and validation surface.
+- Skills are traceable to inventory evidence.
+- Assumptions become boundaries with risk and reversibility.
+- High-risk work never receives invented authority.
+- Goal Mode never disguises unresolved strategy as a task.
+- Compact output stays concise and keeps most lines inside `Final Prompt`.
+- The user can tell exactly what the downstream agent should do, prove, avoid, and return.
+
+<!-- END SKILL.md -->
+
+<!-- BEGIN references/task-mode-contract.md -->
+
+# Task Mode Contract
+
+Read this file only after `Mode Router` selects `Task Mode`.
 
 ## Demand Triage
 
-Before writing the executable prompt, classify the user's request as either `Direct Path` or `Clarification Path`.
+Classify the request as `Direct Path` or `Clarification Path` before selecting skills or writing a prompt.
 
-Use `Direct Path` when:
+Use `Direct Path` only when target/object, action, deliverable, and validation are identifiable; missing details are reversible assumptions; no high-risk gate or material route choice remains.
 
-- The request names a clear action and target object, context, or workflow.
-- The expected deliverable or completion shape is reasonably clear.
-- The task is low-risk or the missing details can be safely captured as explicit assumptions.
-- The request does not require choosing between materially different product, design, technical, legal, security, deployment, or irreversible routes.
+Use this clarity score when needed: target 0-2, action 0-2, deliverable 0-2, validation 0-2.
 
-For `Direct Path`, do not leave assumptions as passive notes. Convert each material assumption into a boundary the downstream agent must respect:
+- 7-8: Direct when no risk gate triggers.
+- 5-6: Conditional Direct only for low-risk reversible docs, reports, summaries, checklists, comparisons, prompt reviews, README edits, or non-binding recommendations.
+- 0-4: Clarification.
+
+At 5-6, clarify when product direction, architecture, security, privacy, auth, deployment, production, deletion, migration, external effects, long-term strategy, business/career, startup, research direction, or broad “make it better” work is involved.
+
+Clarify when any of these apply:
+
+- Two or more of goal, deliverable, success criteria, and scope boundary are missing.
+- One critical target, authority, jurisdiction, environment, rollback, or risk-profile input is missing.
+- The user says they are unsure or asks CEO to figure out the route.
+- Multiple routes would materially change ownership, risk, workflow, or deliverable.
+- High-risk or irreversible work lacks explicit authority and boundaries.
+
+Do not clarify for harmless preferences that can be bounded. Convert each material Direct Path assumption into:
 
 ```md
-- Assumption: [what is being assumed]
-  Boundary: [what the agent may and may not do because of this assumption]
-  Risk: [what could go wrong if the assumption is false]
-  Reversibility: [clean, messy, or irreversible]
+- Assumption:
+  Boundary:
+  Risk:
+  Reversibility: clean / messy / irreversible
 ```
 
-Use `Clarification Path` when any of these are true:
+## Clarification Path
 
-- The request is missing two or more of: goal, deliverable, success criteria, scope boundary.
-- The request is missing one critical execution input whose absence would force the agent to invent the target, authority, or safe boundary, such as a PR/repo target, production approval/environment/rollback, legal jurisdiction, or financial risk profile.
-- The user says they are unsure, asks to figure something out, says not to assume, or signals that the requirements are still vague.
-- Multiple materially different routes are plausible and choosing one would shape the final prompt.
-- The task involves high-risk or irreversible work and the user has not supplied the boundary or authority needed to proceed.
-
-For `Clarification Path`, route strongly to `$office-hours`. Do not invent a complete execution prompt for the underlying task. Instead, produce a directly executable clarification prompt that asks `$office-hours` to run the appropriate office-hours mode for the user's situation and return this CEO handoff artifact:
+Route strongly to `$office-hours` when its canonical family is present in inventory. The prompt asks for clarification, not implementation, and returns:
 
 ```md
 ## Clarified Spec
@@ -81,128 +196,247 @@ For `Clarification Path`, route strongly to `$office-hours`. Do not invent a com
 - Acceptance Criteria:
 - Risks and Reversibility:
 - Open Questions:
+- CEO Handoff Summary: Return this Clarified Spec to $ceo for the final execution prompt.
+```
+
+A returned Clarified Spec is ready only when required fields are specific, no material value is empty/TBD, `Open Questions` is `None blocking`, decision boundaries contain no unresolved route choice, and acceptance criteria are concrete. Otherwise remain in clarification and ask only for the blocking choice.
+
+## Inventory and Skill Selection
+
+Task Mode inventories the raw request. If triage is Clarification, pass `--triage clarification` so `$office-hours` / `gstack-office-hours` ranks first when present.
+
+Use only inventory candidates. Read full bodies for the top 3-4 finalists. Strong matches directly perform the task; supporting matches improve a subtask or proof surface; exclude weak matches.
+
+For non-trivial conflicts, score 0-2 on task fit, output fit, overhead fit, risk control, evidence strength, and side-effect safety. Exclude a candidate scoring 0 on risk control or side-effect safety unless the user explicitly authorized that route.
+
+## Audit Shape
+
+Audit/fixture Task Mode order:
+
+1. `Mode Router`
+2. `Triage`
+3. `Inventory Decision`
+4. `Skill Inventory Report` only when inventory ran
+5. `Skill Match`
+6. `Contract Check`
+7. `Final Prompt`
+
+The full router contains Mode, Confidence, Reason, Evidence, Immediate User Intent, Goal Signal, Task Signal, Risk / Strategy Signal, and `Continue To: Demand Triage`.
+
+<!-- END references/task-mode-contract.md -->
+
+<!-- BEGIN references/goal-mode-contract.md -->
+
+# Goal Mode Contract
+
+Read this file only after `Mode Router` selects `Goal Mode`.
+
+Goal Mode refines a goal. It is not implementation, long-term goal management, or a replacement for `$office-hours`.
+
+## Status Families
+
+- `Incomplete`: no safe first executable slice exists.
+- `Complete -> Task Mode`: the goal contract passes and the first slice is task-ready.
+- `Routed -> Clarification`: discovery, strategy, authority, risk, reversibility, or safety must be clarified first.
+
+Required goal fields:
+
+```md
+- Goal:
+- Current State:
+- Desired End State:
+- In Scope:
+- Out of Scope / Non-goals:
+- Acceptance Criteria:
+- Validation Method:
+- First Executable Slice:
+- Stop / Ask / Escalate Conditions:
+```
+
+Also require Motivation / Why, Inputs / Context, Constraints, Decision Boundaries, Assumptions, and Risks and Reversibility when any could change route, ownership, risk, scope, deliverable, validation, or first slice.
+
+Classify fields as `PASS`, `MISSING`, `VAGUE`, `UNVERIFIABLE`, `ROUTE-CHANGING`, or `HIGH-RISK`.
+
+## Incomplete
+
+Do not inventory, select skills, or emit `Final Prompt`. Ask exactly one question targeting the highest-priority reported gap:
+
+1. High-risk authority or route-changing ambiguity.
+2. Desired End State.
+3. Current State.
+4. Acceptance Criteria.
+5. First Executable Slice.
+6. Scope / Non-goals.
+7. Decision Boundaries.
+8. Validation Method.
+
+Compact form:
+
+```md
+## Goal Check
+- Status: Incomplete
+- Blocking Gap: [one gap]
+
+## Question
+[one question only]
+```
+
+Audit form includes `Mode Router`, `Goal Mode`, `Goal Contract Check`, `Clarification Type: Local Goal`, `Inventory Decision: No`, `Route Decision`, `Blocking Question`, and `Why This Question Comes First`. It excludes Skill Inventory Report, Skill Match, Contract Check, and Final Prompt.
+
+## First Executable Slice Gate
+
+The first slice must have a concrete target, action, deliverable, scope boundary, non-goals, required context, validation method, risk/reversibility assessment, no unresolved strategic choice, and no missing authority.
+
+When complete, run Domain Gate, then inventory the first slice plus compact Goal Spec context. Only after that hand the slice into Task Mode. A high-risk or route-sensitive slice routes to clarification instead of execution.
+
+## Routed Clarification
+
+- `Discovery`: product, startup, demand, market, user, career, OKR, long-term strategy, or research-direction discovery.
+- `Risk Boundary`: authority, production, deletion, deployment, security, privacy, auth, compliance, legal, financial, medical, irreversible, or external-effect boundaries.
+
+Routed Goal Mode emits a clarification prompt only, never an implementation prompt.
+
+## Return Contexts
+
+Discovery returns are ready only when target audience, problem, status quo, desired state, scope/non-goals, decision boundaries, measurable acceptance, validation, first slice, and no blocking questions are specific. Product/startup returns also require demand evidence, workaround, narrowest wedge, and why-now/future-fit.
+
+Risk-Bounded returns use the separate risk contract. Local Goal returns must be re-evaluated in Goal Mode; never skip directly to Task Mode.
+
+<!-- END references/goal-mode-contract.md -->
+
+<!-- BEGIN references/risk-boundary-contract.md -->
+
+# Risk and Domain Boundary Contract
+
+Read this file whenever route, authority, reversibility, external side effects, or the listed risk domains may change the outcome.
+
+## Domain Gate
+
+Run after Goal Contract Check and before Route Decision for every Goal Mode Complete or Routed output.
+
+```md
+## Domain Gate
+- Domain:
+- Category: Green / Yellow / Red
+- Decision:
+- Required Clarification:
+- Reason:
+```
+
+- `Green`: low-risk local artifact, design, report, prompt, documentation, test, evaluator, or reversible workflow. May enter Task Mode when the first slice is ready.
+- `Yellow`: architecture, product feature scope, performance strategy, cross-module refactor, or research. Direct work is limited to a bounded reversible assessment, design, documentation, tests, report, spec, or similarly low-risk slice. Broad implementation, migration, or rewrite requires ownership, migration plan, tests, rollback, and acceptance criteria.
+- `Red`: startup, business, career, long-term strategy, OKR, product discovery, user need, market positioning, security, privacy, auth, compliance, legal, financial, medical, production, deployment, deletion, migration, external effect, or irreversible work without authority. Must clarify before Task Mode.
+
+Red priority: use `Risk Boundary` for safety/authority domains; otherwise use `Discovery` for strategy and direction domains. Never emit execution commands or invented approval.
+
+## Risk-Bounded Clarified Spec
+
+Require:
+
+```md
+## Risk-Bounded Clarified Spec
+- Goal:
+- Risk Category:
+- Affected Systems / Data:
+- Target Environment:
+- Authority / Approval:
+- Backup / Recovery:
+- Rollback Plan:
+- Dry-run / Simulation:
+- Verification Method:
+- Audit Trail:
+- Stop Conditions:
+- Explicitly Forbidden Until Approved:
+- Remaining Blocking Questions:
+- Readiness: Ready for CEO Re-evaluation / Not Ready
 - CEO Handoff Summary:
 ```
 
-When a clarified spec is later supplied, treat it as primary context, rerun `Demand Triage`, and only produce the final execution prompt if all material gaps are resolved. A clarified spec is ready only when the required fields are present, no material field is empty or `TBD`, `Open Questions` says `None blocking` or equivalent, `Decision Boundaries` do not contain unresolved route choices, and acceptance criteria are concrete. If the clarified spec still leaves a material route choice open, stay in `Clarification Path` and ask only for that choice.
+Only `Ready for CEO Re-evaluation` is acceptable; never label it `Ready for Execution`. A ready return must make authority, target environment, affected systems/data, backup, rollback, dry-run, verification, audit, stop conditions, and forbidden actions explicit.
 
-## Workflow
+If ready, inventory the first executable slice plus Risk-Bounded Clarified Spec. The first slice should normally be planning, assessment, simulation, or staging-only proof. If any boundary remains vague, stay in Goal Mode or Risk Boundary clarification.
 
-1. Capture the user's raw request.
-   - Preserve the user's intent and wording when it contains useful nuance.
-   - Apply `Demand Triage` before selecting skills or writing the final prompt.
-   - Identify missing scope, irreversible decisions, external dependencies, and acceptance criteria.
-   - If the request qualifies for `Clarification Path`, route to `$office-hours` instead of asking ad hoc clarification questions or making broad assumptions.
-   - For `Direct Path`, ask at most 3 clarifying questions only when the missing information materially changes the prompt. Otherwise make explicit assumptions and convert them into boundaries, risks, and reversibility notes.
-   - If the user supplied a `Clarified Spec`, consume it before adding new assumptions.
+## Hard Stops
 
-2. Run full skill inventory before selecting skills. This is a hard gate.
-   - Run `scripts/skill_inventory.py` from this skill directory with the raw user request:
-     ```bash
-     python3 /Users/owenchou/.codex/skills/ceo/scripts/skill_inventory.py --request "<raw user request>" --format markdown
-     ```
-   - The script must scan all configured roots:
-     - `/Users/owenchou/.codex/skills`
-     - `/Users/owenchou/.codex/plugins/cache`
-     - `/Users/owenchou/.agents/skills`
-     - `/Users/owenchou/.claude/skills`
-   - It reads only frontmatter `name`, `description`, and path for all `SKILL.md` files; the parser stops at the closing frontmatter marker and does not read full skill bodies during inventory.
-   - It uses deterministic weighted lexical recall, not model intuition, embedding search, or a cached index.
-   - Default candidate recall is top 10. Complex tasks use top 15. Full `SKILL.md` reads are limited to the top 3-4 finalists.
-   - Finalists are selected with coverage-aware role diversity, not raw score alone. Prefer a compact set that covers primary execution, source/access, validation/evidence, and risk/planning/clarification when those roles are present.
-   - Alias families may be collapsed for ranking so mirrored skills or cached plugin versions do not crowd out other roles. Final prompts must still use the exact inventory-provided `invocation_name`.
-   - For clear, low-risk repository Markdown/README edits where inventory finds only broad QA/diagnosis/CI-adjacent skills, the report may state `No special skill recommended` and skip full skill reads. This is preferable to forcing weak matches into the final prompt.
-   - Include the resulting `Skill Inventory Report` in the response, including each candidate's exact `invocation_name` and any `Out-of-scope task hints ignored/penalized` line when present. If the script cannot run or scans zero files, do not produce a final execution prompt; report the blocker or route to clarification.
-   - If the user explicitly says no special skill is needed, still run inventory and state that no special skill was selected after evidence.
+Stop instead of producing an execution prompt when required authority, production target, backup/recovery, rollback, jurisdiction, risk tolerance, privacy/security approval, or destructive-action scope is missing. Never broaden permission from “plan”, “assess”, “dry-run”, or “staging” into mutation or deployment.
 
-3. Classify candidate skills.
-   - Use only candidates returned by `Skill Inventory Report` unless the report proves no candidate exists and you explain that gap.
-   - Read the full `SKILL.md` only for the top 3-4 `finalists_to_read` from the report.
-   - Strong match: directly supports the requested task and should be included.
-   - Supporting match: useful for a subtask, verification step, or output format.
-   - Weak match: related vocabulary but not necessary.
-   - Exclude weak matches from the final prompt unless the user asks for alternatives.
+<!-- END references/risk-boundary-contract.md -->
 
-4. Resolve multiple applicable skills.
-   - If multiple skills can solve the same part of the task, compare their roles, strengths, costs, and risks.
-   - Score finalist skills on a 0-2 scale. All dimensions are positive-fit scores where `2` means best fit / safest fit, `1` means usable with caveats, and `0` means poor fit or unacceptable risk:
-     - Task fit: `2` directly performs the requested work; `1` supports part of it; `0` is only loosely related.
-     - Output fit: `2` naturally produces the expected artifact or verification surface; `1` needs adaptation; `0` produces the wrong kind of output.
-     - Overhead fit: `2` adds little necessary process/context; `1` adds tolerable overhead; `0` adds disproportionate overhead.
-     - Risk control: `2` materially reduces irreversible, external, security, legal, deployment, or data-loss risk; `1` is risk-neutral; `0` increases risk or weakens control.
-     - Evidence strength: `2` materially improves proof through tests, citations, screenshots, renders, CI, or file inspection; `1` gives partial evidence; `0` gives no useful evidence.
-     - Side-effect safety: `2` has no external side effects or clearly bounded safe effects; `1` needs browser/network/repo writes with manageable boundaries; `0` needs deployments, payments, destructive writes, production changes, or unclear external authority.
-   - Prefer the skill with the strongest task fit and evidence strength after excluding candidates with `0` in risk control or side-effect safety unless the user explicitly authorized that route.
-   - When a conflict is non-trivial, include a compact score table in `Conflicts / Choices` or `Skill Match` so the route is auditable.
-   - If the best choice is obvious and low-risk, choose it and state why.
-   - If the choice changes the workflow materially, stop and ask the user to choose before producing the final prompt.
+<!-- BEGIN references/output-contract.md -->
 
-5. Produce the final prompt.
-   - Use the structure in `references/prompt-template.md`.
-   - Include explicit `$skill-name` invocations when a skill should be used.
-   - For `Clarification Path`, include `$office-hours` as the strong skill invocation and make the prompt about requirements clarification, not implementation.
-   - When plugin skills are selected, use the exact `invocation_name` from `Skill Inventory Report`, such as `$browser:control-in-app-browser`, `$chrome:control-chrome`, `$github:github`, `$documents:documents`, or `$presentations:Presentations`.
-   - Keep the prompt directly executable; avoid meta commentary inside the prompt.
-   - Before returning, check the prompt against `Executable Spec Contract`. If it fails, revise it or route to `Clarification Path`.
+# Output and Executable Spec Contract
 
-6. When evaluating or changing this skill, run the automated output evaluator against representative CEO outputs:
-   ```bash
-   python3 /Users/owenchou/.codex/skills/ceo/scripts/evaluate_ceo_output.py --request "<raw user request>" path/to/ceo-output.md
-   ```
-   The evaluator checks for `Triage`, `Skill Inventory Report`, `Contract Check`, required `Final Prompt` headings, traceability between selected `$skill` invocations and inventory candidates, semantic completeness, and request-aware alignment between the raw request and `Direct Path` / `Clarification Path`. If it fails, treat the CEO output as non-executable until the missing contract element is fixed.
+Read this file before producing any Final Prompt, audit response, or evaluator fixture.
 
+## Executable Spec
+
+A Final Prompt is executable only when it states:
+
+- objective;
+- inputs/context;
+- in-scope and out-of-scope boundaries;
+- exact deliverables;
+- inventory evidence and traceable skill routing, or No special skill after inventory;
+- assumptions converted into boundaries with risk and reversibility;
+- concrete validation evidence;
+- failure, stop, ask, or escalation conditions;
+- exact output format.
+
+It is non-executable if the deliverable is undefined, a material route choice remains, authority is invented, validation is generic, a selected skill is not in inventory, inventory was required but absent, or the downstream agent must invent critical inputs or success criteria.
+
+## Compact Output
+
+Default language is Chinese unless requested otherwise. Preserve headings, invocations, paths, commands, identifiers, citations, and quotations as needed.
+
+Task Mode stays at or below 80 lines and keeps most lines inside Final Prompt:
+
+```md
+## Route
+- Mode: Task Mode
+- Path: Direct Path / Clarification Path
+- Reason: [one sentence]
+
+## Skill
+- Selected: $skill-name / No special skill
+- Evidence: scanned=N; candidates=$skill-a,$skill-b
+
+## Final Prompt
+## Role
+## Objective
+## Requirements
+## Validation
 ## Output Format
+```
 
-Default language: use Chinese for the CEO response and for the body content inside `Final Prompt`, unless the user explicitly asks for another language. Preserve required section headings, skill invocation names, file paths, commands, code identifiers, citations, and quoted source text exactly as needed for execution and validation.
+Every selected skill must occur in the evidence candidate list. The Final Prompt must preserve the request's key target, action, and deliverable concepts; never reuse a valid-looking prompt across unrelated requests.
 
-Return:
+Goal Mode Incomplete is at most 15 lines and uses only `Goal Check` plus one `Question` as defined in the goal contract.
 
-1. `Triage` - `Direct Path` or `Clarification Path`, plus the reason and any material missing inputs.
-2. `Skill Inventory Report` - scanned file count, unique skill count, roots covered, duplicate count, complexity, candidate limit, finalist limit, top candidates with exact `invocation_name`, finalists read, and any out-of-scope hints ignored or penalized.
-3. `Skill Match` - selected skills/plugins and brief rationale; include finalist score table when multiple skills materially compete.
-4. `Conflicts / Choices` - only if alternatives need user choice.
-5. `Contract Check` - concise pass/fail checklist for objective, inputs/context, scope/non-goals, deliverables, assumptions/boundaries, validation evidence, failure/escalation conditions, output format, skill provenance, and `Skill Inventory Report`.
-6. `Final Prompt` - the prompt the user can copy into Codex.
-7. `Assumptions` - concise list of assumptions made, each tied to a boundary/risk/reversibility note when material.
+Goal Complete compact output uses `Goal Ready`, then `Skill` evidence, then a Task Mode Final Prompt. Goal Routed compact output uses `Route` plus a Discovery or Risk Boundary clarification Final Prompt.
 
-If user choice is required, return the comparison and a short question instead of inventing the final route.
+## Final Prompt Requirements
 
-## Quality Bar
+Use [prompt-template.md](prompt-template.md). The five headings must appear in order:
 
-- Do not create a vague "better prompt"; create an executable operating brief.
-- Default to Chinese output for explanations, rationale, assumptions, contract checks, and final prompt body content unless the user explicitly requests another language.
-- Do not include hidden chain-of-thought instructions. Use observable reasoning steps, checkpoints, and evidence requirements.
-- Do not overfit skill selection. Include only skills that change execution quality.
-- Do not claim a skill/plugin exists unless found in available metadata or on disk.
-- Do not select skills before running `scripts/skill_inventory.py`.
-- Do not turn vague requirements into a fabricated implementation brief. If `Clarification Path` applies, the useful output is the `$office-hours` clarification handoff plus the instruction to return to `$ceo` after clarification.
-- Do not ship a `Final Prompt` that fails the `Executable Spec Contract`.
-- Do not ship a `Final Prompt` if `Skill Inventory Report` is absent, scans zero files, omits a configured root without explanation, or selected skills are not traceable to inventory candidates.
-- For Direct Path prompts, assumptions must appear as actionable boundaries with risk and reversibility, not only as a trailing list.
-- For plugin skills, use the inventory-provided `invocation_name`; do not invent or shorten plugin prefixes.
+1. `## Role`
+2. `## Objective`
+3. `## Requirements`
+4. `## Validation`
+5. `## Output Format`
 
-## Final Prompt Guardrails
+Requirements must cover inputs/context, in scope, out of scope/non-goals, deliverables, constraints/boundaries/risk/reversibility, and failure/escalation. Validation names concrete commands, inspections, screenshots, citations, renders, tests, or acceptance checks appropriate to the deliverable.
 
-Inside `Final Prompt`, always emit these exact headings in this order: `## Role`, `## Objective`, `## Requirements`, `## Context`, `## Thinking Process`, `## Validation`, and `## Output Format`. Do not rename, omit, reorder, translate, or replace them with informal labels such as `Requirements`, `Execution workflow`, or `Completion report`. Write the content under these headings in Chinese by default unless the user explicitly asks for another language.
+## Audit Output
 
-Invoke only strong matches and truly useful supporting matches in the executable prompt. Do not include weak-match `$skill-name` invocations unless the user explicitly asked for alternatives or the weak match creates a material routing choice. Excluding weak matches is usually silent; mention them only when explaining a conflict or preventing a likely mistaken route.
+Use audit/fixture form only when the user requests full evidence or CEO is being evaluated/debugged. It expands the route-specific sections, inventory report, skill match, contract check, and Final Prompt. Inventory Report appears only when Inventory Decision says Yes.
 
-Tie validation to the selected skills and deliverable. Name the concrete commands, checks, screenshots, file renders, CI statuses, artifact inspections, or manual browser flows that would prove the prompt was executed successfully.
+## Guardrails
 
-Select a validation pattern by task type:
+- Keep the user's intent and specificity; do not turn a clear task into a generic project plan.
+- Do not add deployment, paid services, dependencies, data mutation, external messages, or production work unless requested and authorized.
+- Do not include weak skills to look comprehensive.
+- Do not expose hidden reasoning. A short workflow/checklist is allowed; private chain-of-thought is not required.
+- Do not claim checks passed unless they were run and read.
+- The downstream output format should report changed/found artifacts, verification evidence, known gaps, and remaining risk as appropriate.
 
-- Code/build tasks: run the relevant lint, typecheck, unit/integration tests, and inspect changed files or diagnostics.
-- Debugging tasks: reproduce the failure, identify root cause evidence, verify the fix against the failing case, and check likely regressions.
-- Prompt-only tasks: check contract completeness, scope clarity, skill routing, validation specificity, and absence of hidden chain-of-thought requests.
-- Research/legal/medical/financial/current-information tasks: use authoritative or primary sources, include citations/links, verify dates, and separate facts from inference.
-- Document/spreadsheet/presentation tasks: render or inspect the generated artifact, verify formatting/content requirements, and check export/open behavior.
-- Browser/frontend/app/game tasks: run the app in a browser, test core interactions, inspect responsive states, collect screenshots or visual evidence, and verify console/runtime health.
-- Deployment/external-side-effect tasks: confirm authority, dry-run or plan first when possible, verify target environment, and report exact deployed URLs/statuses/logs.
-
-For browser app, frontend build, prototype, demo, landing page, website, or game UI requests, route strongly to `$frontend-skill` when available. Route `$playwright` as supporting validation when browser behavior, visuals, keyboard shortcuts, export flows, responsiveness, or UI interaction must be verified. Include concrete requirements for the working surface, core interactions, export behavior when relevant, keyboard shortcuts when relevant, responsive layout, accessibility basics, and polished visual treatment. Validation should require running the app in a browser, checking screenshots or visual state, testing key interactions and shortcuts, testing export output when relevant, and reporting exact evidence gathered.
-
-In `## Thinking Process`, instruct only observable work: inspect context, choose the route, implement in scoped steps, verify each workflow, and report evidence. Do not ask for hidden reasoning or chain-of-thought.
-
-For `Clarification Path`, the `Final Prompt` must still use the required headings, but its objective is requirements clarification. Its validation should require a clarified spec with goal, deliverable, in-scope/out-of-scope boundaries, decision boundaries, constraints, and acceptance criteria, followed by a handoff back to `$ceo` for the final execution prompt.
-
-When updating or evaluating this skill, use `references/test-fixtures.md` as the minimum behavior fixture set and run `scripts/evaluate_ceo_output.py` against generated fixture outputs before claiming the CEO prompt is executable.
+<!-- END references/output-contract.md -->
